@@ -1,8 +1,12 @@
 import definitions from './content-fields.json' with { type: 'json' };
+import { defaultEventCategory } from './event-calendar.ts';
 
 export type ContentImageValue = { src: string; alt: string; width: number; height: number; x: number; y: number; overlay?: boolean; overlayOpacity?: number };
 export type Field = { id: string; page: string; section: string; label: string; kind: 'text' | 'image' | 'link'; default: string | ContentImageValue; multiline?: boolean; hidden?: boolean; control?: 'toggle' | 'range' | 'color' | 'select'; unit?: string; options?: {value:string;label:string}[]; min?: number; max?: number; step?: number };
-export const fields = definitions as Field[];
+export const fields = (definitions as Field[]).flatMap(field => {
+  const id = /^(events\.item\.\d+)\.date$/.exec(field.id)?.[1];
+  return id ? [field, { id: id + '.category', page: field.page, section: field.section, label: 'Kategori', kind: 'text' as const, default: defaultEventCategory(id) }] : [field];
+});
 export const fieldMap = new Map(fields.map(field => [field.id, field]));
 export type ContentDocument = { text: Record<string, string>; images: Record<string, ContentImageValue> };
 export const emptyDocument: ContentDocument = { text: {}, images: {} };
