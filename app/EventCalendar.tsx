@@ -31,7 +31,7 @@ function EventCard({ event }: { event: CalendarEvent }) {
               && <p>{event.detail}</p>}
           </div>
           {hasLink && <ContentLink className={`pill ${styles.calendarEventLink}`} field={event.id + '.link'}
-            aria-label={`Se event: ${event.title}`}>Se event <span aria-hidden="true">↗</span></ContentLink>}
+            aria-label={`Se event: ${event.title}`}>Se event</ContentLink>}
         </div>
       </article>
     </li>

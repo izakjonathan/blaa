@@ -23,11 +23,12 @@
 }
 
 .calendarSection {
-  padding: clamp(28px, 5.5vw, 76px) max(var(--gutter), env(safe-area-inset-right, 0px))
+  padding: max(96px, calc(env(safe-area-inset-top, 0px) + 70px)) max(var(--gutter), env(safe-area-inset-right, 0px))
     clamp(62px, 10vw, 120px) max(var(--gutter), env(safe-area-inset-left, 0px));
   background: var(--green);
   color: var(--amber);
-  scroll-margin-block-start: 4px;
+  /* Offset the global scroll padding so the fixed logo sits over this section, not the hero CTA. */
+  scroll-margin-block-start: -105px;
 }
 
 .calendarInner {
@@ -241,5 +242,6 @@
   .calendarFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .calendarFilters .calendarSearch { grid-column: 1 / -1; border-inline-end: 0; border-block-end: 1px solid var(--rule); }
   .calendarGrid { grid-template-columns: minmax(0, 1fr); }
+  .calendarSection { scroll-margin-block-start: -100px; }
   .calendarHero:global(.scene) { min-height: 300px; }
 }
