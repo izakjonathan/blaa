@@ -70,15 +70,15 @@ export default function EventCalendar({ entries, initialToday }: { entries: Cale
               onChange={event => setFilters({ ...filters, search: event.target.value })}/>
           </label>
           <label>
-            <span>Kategori</span>
-            <select value={filters.category} onChange={event => setFilters({ ...filters, category: event.target.value })}>
+            <span id="calendar-category-label">Kategori</span>
+            <select aria-labelledby="calendar-category-label" value={filters.category} onChange={event => setFilters({ ...filters, category: event.target.value })}>
               <option value="">Alle kategorier</option>
               {options.categories.map(category => <option key={category}>{category}</option>)}
             </select>
           </label>
           <label>
-            <span>Måned</span>
-            <select value={filters.month} onChange={event => setFilters({ ...filters, month: event.target.value })}>
+            <span id="calendar-month-label">Måned</span>
+            <select aria-labelledby="calendar-month-label" value={filters.month} onChange={event => setFilters({ ...filters, month: event.target.value })}>
               <option value="">Alle måneder</option>
               {options.months.map(month => <option value={month} key={month}>{calendarMonth(month)}</option>)}
             </select>
