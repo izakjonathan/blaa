@@ -2,15 +2,30 @@
 
 import { useEffect, useState } from 'react';
 import { ContentImage, ContentLink, useContent } from './Content';
-import { safeLink, textValue } from '../lib/content-schema';
+import { imageValue, safeLink, textValue } from '../lib/content-schema';
 import {
   buildCalendarEvents, calendarDay, calendarMonth, calendarOptions, calendarToday,
   emptyCalendarFilters, filterCalendar, type CalendarEntry, type CalendarEvent,
 } from '../lib/event-calendar';
 import styles from './event-calendar.module.css';
 
+function EventPoster({ field }: { field: string }) {
+  const [unavailable, setUnavailable] = useState(false);
+  return (
+    <figure className={styles.calendarImage}>
+      {unavailable
+        ? <span className={styles.calendarImageFallback} aria-hidden="true">Blågårds Apotek</span>
+        : <ContentImage field={field} loading="lazy"
+          sizes="(max-width: 599px) 90vw, (max-width: 899px) 44vw, (max-width: 1400px) 29vw, 390px"
+          onError={() => setUnavailable(true)}/>}
+    </figure>
+  );
+}
+
 function EventCard({ event }: { event: CalendarEvent }) {
   const hasLink = event.href && safeLink(event.href);
+  const field = event.id + '.image';
+  const poster = imageValue(useContent(), field);
   return (
     <li className={styles.calendarCard}>
       <article>
@@ -20,10 +35,7 @@ function EventCard({ event }: { event: CalendarEvent }) {
             : <span>{event.kind === 'recurring' ? 'Fast program' : 'Dato følger'}</span>}
           <span className={styles.calendarCategory}>{event.category}</span>
         </div>
-        <figure className={styles.calendarImage}>
-          <ContentImage field={event.id + '.image'} loading="lazy"
-            sizes="(max-width: 599px) 90vw, (max-width: 899px) 44vw, (max-width: 1400px) 29vw, 390px"/>
-        </figure>
+        <EventPoster key={poster.src} field={field}/>
         <div className={styles.calendarCardCopy}>
           <div>
             <h4>{event.title}</h4>
