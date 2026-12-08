@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ContentImage, ContentLink, useContent } from './Content';
 import { imageValue, safeLink, textValue } from '../lib/content-schema';
 import {
@@ -16,7 +16,7 @@ function EventPoster({ field }: { field: string }) {
       {unavailable
         ? <span className={styles.calendarImageFallback} aria-hidden="true">Blågårds Apotek</span>
         : <ContentImage field={field} loading="lazy"
-          sizes="(max-width: 599px) 90vw, (max-width: 899px) 44vw, (max-width: 1400px) 29vw, 390px"
+          sizes="(max-width: 639px) 170vw, (max-width: 999px) 90vw, (max-width: 1500px) 58vw, 840px"
           onError={() => setUnavailable(true)}/>}
     </figure>
   );
@@ -28,22 +28,26 @@ function EventCard({ event }: { event: CalendarEvent }) {
   const poster = imageValue(useContent(), field);
   return (
     <li className={styles.calendarCard}>
-      <article>
+      <article className={styles.calendarTile}>
+        <EventPoster key={poster.src} field={field}/>
         <div className={styles.calendarMeta}>
           {event.date
             ? <time dateTime={event.date}>{calendarDay(event.date)}</time>
             : <span>{event.kind === 'recurring' ? 'Fast program' : 'Dato følger'}</span>}
-          <span className={styles.calendarCategory}>{event.category}</span>
+          <span>{event.category}</span>
         </div>
-        <EventPoster key={poster.src} field={field}/>
         <div className={styles.calendarCardCopy}>
           <div>
-            <h4>{event.title}</h4>
+            <h4>{hasLink
+              ? <ContentLink className={styles.calendarEventLink} field={event.id + '.link'}
+                  aria-label={`Se event: ${event.title}`}>{event.title}</ContentLink>
+              : event.title}</h4>
             {event.detail && !(event.kind === 'undated' && /^dato følger\.?$/i.test(event.detail))
               && <p>{event.detail}</p>}
           </div>
-          {hasLink && <ContentLink className={`pill ${styles.calendarEventLink}`} field={event.id + '.link'}
-            aria-label={`Se event: ${event.title}`}>Se event</ContentLink>}
+          {hasLink && <svg className={styles.calendarEventArrow} aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M4 20 20 4M8 4h12v12" stroke="currentColor" strokeWidth="1.5"/>
+          </svg>}
         </div>
       </article>
     </li>
@@ -54,9 +58,54 @@ function EventGrid({ events }: { events: CalendarEvent[] }) {
   return <ul className={styles.calendarGrid}>{events.map(event => <EventCard key={event.id} event={event}/>)}</ul>;
 }
 
+type FilterKind = 'category' | 'month';
+const filterLabels = { category: 'Kategori', month: 'Måned' } as const;
+
+function FilterMenu({ kind, options, selected, expanded, onToggle, onChange }: {
+  kind: FilterKind;
+  options: string[];
+  selected: string[];
+  expanded: boolean;
+  onToggle: () => void;
+  onChange: (selection: string[]) => void;
+}) {
+  const label = filterLabels[kind];
+  return <div className={styles.calendarFilterCell} data-filter={kind}>
+    <button id={`calendar-filter-${kind}`} type="button" className={styles.calendarFilterButton}
+      aria-expanded={expanded} aria-controls={`calendar-options-${kind}`} onClick={onToggle}>
+      <span>{label}{selected.length ? ` (${selected.length})` : ''}</span>
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m3 6 5 5 5-5" stroke="currentColor" strokeWidth="1.5"/></svg>
+    </button>
+    <div id={`calendar-options-${kind}`} className={styles.calendarFilterMenu} hidden={!expanded}>
+      <fieldset aria-label={label}>
+        <label>
+          <input type="checkbox" checked={!selected.length} disabled={!selected.length} onChange={() => onChange([])}/>
+          <span>{kind === 'category' ? 'Alle kategorier' : 'Alle måneder'}</span>
+        </label>
+        {options.map(option => <label key={option}>
+          <input type="checkbox" checked={selected.includes(option)} onChange={(event) => onChange(event.target.checked
+            ? [...selected, option] : selected.filter(value => value !== option))}/>
+          <span>{kind === 'month' ? calendarMonth(option) : option}</span>
+        </label>)}
+      </fieldset>
+    </div>
+  </div>;
+}
+
 export default function EventCalendar({ entries, initialToday }: { entries: CalendarEntry[]; initialToday: string }) {
-  const document = useContent();
+  const content = useContent();
   const [filters, setFilters] = useState(emptyCalendarFilters);
+  const [expanded, setExpanded] = useState<FilterKind | null>(null);
+  const filterBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !filterBar.current?.contains(event.target)) setExpanded(null);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [expanded]);
+
   const [today, setToday] = useState(initialToday);
   useEffect(() => {
     const update = () => setToday(calendarToday());
@@ -66,38 +115,42 @@ export default function EventCalendar({ entries, initialToday }: { entries: Cale
     return () => { window.clearInterval(timer); window.removeEventListener('pageshow', update); };
   }, []);
 
-  const events = buildCalendarEvents(entries, id => textValue(document, id));
+  const events = buildCalendarEvents(entries, id => textValue(content, id));
   const options = calendarOptions(events);
-  const filtered = Boolean(filters.search.trim() || filters.category || filters.month);
+  const filtered = Boolean(filters.search.trim() || filters.category.length || filters.month.length);
   const { upcoming, recurring, undated, past, total } = filterCalendar(events, filters, today);
 
   return (
     <section id="kalender" className={styles.calendarSection} aria-labelledby="calendar-title">
       <div className={styles.calendarInner}>
         <h2 id="calendar-title">Kalender</h2>
-        <search className={styles.calendarFilters} aria-label="Find arrangementer">
+        <search ref={filterBar} className={styles.calendarFilters} aria-label="Find arrangementer"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !expanded) return;
+            event.preventDefault();
+            setExpanded(null);
+            document.getElementById(`calendar-filter-${expanded}`)?.focus();
+          }}
+          onBlur={(event) => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setExpanded(null);
+          }}>
           <label className={styles.calendarSearch}>
-            <span>Søg</span>
-            <input type="search" value={filters.search} placeholder="Søg efter artist eller arrangement …"
-              onChange={event => setFilters({ ...filters, search: event.target.value })}/>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <circle cx="10.5" cy="10.5" r="6" stroke="currentColor" strokeWidth="1.5"/>
+              <path d="m15 15 5 5" stroke="currentColor" strokeWidth="1.5"/>
+            </svg>
+            <input aria-label="Søg" type="search" value={filters.search} placeholder="Søg…" maxLength={256}
+              onFocus={() => setExpanded(null)} onChange={event => setFilters({ ...filters, search: event.target.value })}/>
           </label>
-          <label>
-            <span id="calendar-category-label">Kategori</span>
-            <select aria-labelledby="calendar-category-label" value={filters.category} onChange={event => setFilters({ ...filters, category: event.target.value })}>
-              <option value="">Alle kategorier</option>
-              {options.categories.map(category => <option key={category}>{category}</option>)}
-            </select>
-          </label>
-          <label>
-            <span id="calendar-month-label">Måned</span>
-            <select aria-labelledby="calendar-month-label" value={filters.month} onChange={event => setFilters({ ...filters, month: event.target.value })}>
-              <option value="">Alle måneder</option>
-              {options.months.map(month => <option value={month} key={month}>{calendarMonth(month)}</option>)}
-            </select>
-          </label>
+          <FilterMenu kind="category" options={options.categories} selected={filters.category}
+            expanded={expanded === 'category'} onToggle={() => setExpanded(expanded === 'category' ? null : 'category')}
+            onChange={category => setFilters({ ...filters, category })}/>
+          <FilterMenu kind="month" options={options.months} selected={filters.month}
+            expanded={expanded === 'month'} onToggle={() => setExpanded(expanded === 'month' ? null : 'month')}
+            onChange={month => setFilters({ ...filters, month })}/>
         </search>
 
-        <div className={styles.calendarResults}>
+        <div className={styles.calendarResults} data-filtered={filtered}>
           <p role="status">{total} {total === 1 ? 'arrangement' : 'arrangementer'}{filtered ? ' fundet' : ' i program og arkiv'}</p>
           {filtered && <button type="button" className={styles.calendarReset} onClick={() => setFilters(emptyCalendarFilters)}>Nulstil filtre</button>}
         </div>

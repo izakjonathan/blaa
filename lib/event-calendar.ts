@@ -14,8 +14,8 @@ export type CalendarEvent = CalendarEntry & {
   kind: 'dated' | 'recurring' | 'undated';
 };
 
-export type CalendarFilters = { search: string; category: string; month: string };
-export const emptyCalendarFilters: CalendarFilters = { search: '', category: '', month: '' };
+export type CalendarFilters = { search: string; category: string[]; month: string[] };
+export const emptyCalendarFilters: CalendarFilters = { search: '', category: [], month: [] };
 
 const localDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Europe/Copenhagen' });
 const monthName = new Intl.DateTimeFormat('da-DK', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -78,8 +78,8 @@ export function calendarOptions(events: CalendarEvent[]) {
 export function filterCalendar(events: CalendarEvent[], filters: CalendarFilters, today: string) {
   const terms = folded(filters.search).split(/\s+/).filter(Boolean);
   const matching = events.filter(event => {
-    if (filters.category && event.category !== filters.category) return false;
-    if (filters.month && event.date.slice(0, 7) !== filters.month) return false;
+    if (filters.category.length && !filters.category.includes(event.category)) return false;
+    if (filters.month.length && !filters.month.includes(event.date.slice(0, 7))) return false;
     if (!terms.length) return true;
     const haystack = folded([event.title, event.category, event.dateText, event.kind === 'dated' ? calendarDay(event.date) + ' ' + calendarMonth(event.date.slice(0, 7)) : ''].join(' '));
     return terms.every(term => haystack.includes(term));
